@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "docassemble.FloridaSimpleWill"
-version = "1.0"
+version = "1.0.0"
 description = "This tool helps users create a Florida Last Will and Testament for self-represented users, with gifts, Personal Representative, and guardian provisions."
 readme = "README.md"
 authors = [
