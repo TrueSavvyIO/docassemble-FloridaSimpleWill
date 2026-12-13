@@ -1,0 +1,27 @@
+[build-system]
+requires = [
+    "setuptools>=80.9.0",
+]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "docassemble.FloridaSimpleWill"
+version = "1.0"
+description = "This tool helps users create a Florida Last Will and Testament for self-represented users, with gifts, Personal Representative, and guardian provisions."
+readme = "README.md"
+authors = [
+    { name = "Jenny Haggard", email = "sayhello@floridajustice4alltoolkit.com" },
+]
+dependencies = []
+license = "MIT"
+license-files = [
+    "LICENSE",
+]
+
+[project.urls]
+Homepage = "https://docassemble.org"
+
+[tool.setuptools.packages.find]
+where = [
+    ".",
+]

@@ -1,0 +1,1525 @@
+---
+mandatory: True
+code: |
+  # ── Section 1: Introduction ──
+
+  florida_resident
+  if not florida_resident:
+     not_florida_resident_screen
+
+  welcome_done
+  if not user_logged_in():
+    welcome_reminder
+
+  user_understands
+  if not user_understands:
+      stop_screen
+  testator.name.text
+  testator.name_is_different
+  if testator.name_is_different:
+      testator.name_on_id
+  testator.address.address
+
+  # ── Section 2: Family ──
+  testator.married
+  if testator.married:
+      testator.spouse_name
+  testator.has_children
+  if testator.has_children:
+      testator.children.gather()
+      testator.children_ages_collected
+  testator.has_grandchildren
+  if testator.has_grandchildren:
+      testator.grandchildren.gather()
+  testator.has_great_grandchildren
+  if testator.has_great_grandchildren:
+      testator.great_grandchildren.gather()
+  testator.has_living_parents
+  if testator.has_living_parents:
+      testator.parents.gather()
+  testator.has_siblings
+  if testator.has_siblings:
+      testator.siblings.gather()
+  testator.has_aunts_uncles
+  if testator.has_aunts_uncles:
+      testator.aunts_uncles.gather()
+  # Build the family paragraph for the template
+  testator.family_paragraph
+
+  # ── Section 3: Assets and Gifts ──
+  testator.has_specific_gifts
+  if testator.has_specific_gifts:
+      testator.specific_gifts.gather()
+      review_specific_gifts
+  testator.owns_real_estate
+  if testator.owns_real_estate:
+      testator.real_estate.gather()
+      for idx in range(len(testator.real_estate)):
+          testator.real_estate[idx].recipients.gather()
+      # Bridge: flatten into old template variable
+      for idx in range(len(testator.real_estate)):
+          testator.real_estate_recipients[idx].name.text = comma_and_list([r.recipient_name for r in testator.real_estate[idx].recipients])
+  testator.has_digital_assets
+  if testator.has_digital_assets:
+      testator.digital_fiduciary.name.text
+
+  # ── Section 4: Fiduciaries ──
+  testator.personal_rep.name.text
+  testator.has_backup_rep
+  if testator.has_backup_rep:
+      testator.backup_personal_rep.name.text
+  if testator.has_children and testator.has_minor_children:
+      testator.has_guardian
+      if testator.has_guardian:
+          testator.guardian.name.text
+      testator.has_successor_guardian
+      if testator.has_successor_guardian:
+          testator.successor_guardian.name.text
+
+  # ── Section 5: Residuary Estate ──
+  testator.has_charity
+  if testator.has_charity:
+      testator.charities.gather()
+      # Bridge: map to old template variables
+      if len(testator.charities) == 1:
+          testator.charity.name = testator.charities[0].charity_name
+          testator.charity_percentage = testator.charities[0].amount
+      else:
+          testator.charity.name = comma_and_list([c.charity_name for c in testator.charities])
+          testator.charity_percentage = "; ".join([c.charity_name + " — " + c.amount for c in testator.charities])
+  testator.residuary_to
+
+  # ── Section 6: Final Details ──
+  testator.has_funeral_arrangements
+  if testator.has_funeral_arrangements:
+      testator.funeral.arranger.name.text
+      testator.funeral.wishes
+  testator.has_anatomical_gift
+  if testator.has_anatomical_gift:
+      testator.anatomical_gift
+      if testator.anatomical_gift == "One or more specific organs or tissues":
+          testator.anatomical_gift_specific
+      if testator.anatomical_gift == "My body for a specific Alzheimer's or medical study":
+          testator.anatomical_gift_entity
+  if testator.has_children and testator.has_minor_children:
+      testator.beneficiary_age
+      testator.has_minor_provisions
+      if testator.has_minor_provisions:
+          testator.minor_provisions
+  testator.has_debts_specific
+  if testator.has_debts_specific:
+      testator.debts_description
+  testator.require_bond
+  testator.has_other_instructions
+  if testator.has_other_instructions:
+      testator.other_instructions
+  testator.has_exclusions
+  if testator.has_exclusions:
+    testator.excluded_people.gather()
+  testator.understands_facts
+  if not testator.understands_facts:
+      stop_screen_facts
+
+  # ── Section 7: Review ──
+  review_screen
+  completion_exit_url
+  generate_screen
+---
+# ── Computed: does the testator have any minor children? ──
+code: |
+  testator.has_minor_children = False
+  for child in testator.children:
+      if child.age < 18:
+          testator.has_minor_children = True
+          break
+---
+# ── Computed: list of minor children names for guardian questions ──
+code: |
+  testator.minor_children_names = comma_and_list([child.name.full() + " (age " + str(child.age) + ")" for child in testator.children if child.age < 18])
+---
+# ── Computed: build the Immediate Living Family Members paragraph for the template ──
+code: |
+  family_parts = []
+  if testator.married:
+      spouse_display = testator.spouse_name
+      if testator.spouse_suffix:
+          spouse_display = spouse_display + " " + testator.spouse_suffix
+      family_parts.append("my spouse, " + spouse_display)
+  if testator.has_children:
+      family_parts.append("my children: " + comma_and_list([str(child) for child in testator.children]))
+  if testator.has_grandchildren:
+      family_parts.append("my grandchildren: " + comma_and_list([str(gc) for gc in testator.grandchildren]))
+  if testator.has_great_grandchildren:
+      family_parts.append("my great-grandchildren: " + comma_and_list([str(ggc) for ggc in testator.great_grandchildren]))
+  if testator.has_living_parents:
+      family_parts.append("my parents: " + comma_and_list([p.full_name for p in testator.parents]))
+  if testator.has_siblings:
+      family_parts.append("my siblings: " + comma_and_list([s.full_name for s in testator.siblings]))
+  if testator.has_aunts_uncles:
+      family_parts.append("my aunts/uncles: " + comma_and_list([au.full_name for au in testator.aunts_uncles]))
+  if family_parts:
+      if len(family_parts) == 1:
+          family_list = family_parts[0]
+      elif len(family_parts) == 2:
+          family_list = family_parts[0] + "; and " + family_parts[1]
+      else:
+          family_list = "; ".join(family_parts[:-1]) + "; and " + family_parts[-1]
+      testator.family_paragraph = "At the time of the signing of my Last Will and Testament, my immediate living family consists of " + family_list + "."
+  else:
+      testator.family_paragraph = "At the time of the signing of my Last Will and Testament, I have no immediate living family members."
+---
+# ── Bridge: reconstruct spouse_name from individual fields for template ──
+code: |
+  parts = [testator.spouse_first]
+  if testator.spouse_middle:
+      parts.append(testator.spouse_middle)
+  parts.append(testator.spouse_last)
+  testator.spouse_name = " ".join(parts)
+---
+# ── Bridge: reconstruct funeral arranger name from individual fields for template ──
+code: |
+  parts = [testator.funeral.arranger_first]
+  if testator.funeral.arranger_middle:
+      parts.append(testator.funeral.arranger_middle)
+  parts.append(testator.funeral.arranger_last)
+  if testator.funeral.arranger_suffix:
+      parts[-1] = parts[-1] + " " + testator.funeral.arranger_suffix
+  testator.funeral.arranger.name.text = " ".join(parts)
+---
+# ── Bridge: reconstruct digital fiduciary name.text from individual fields ──
+code: |
+  parts = [testator.digital_fiduciary.name.first]
+  if testator.digital_fiduciary.name.middle:
+      parts.append(testator.digital_fiduciary.name.middle)
+  parts.append(testator.digital_fiduciary.name.last)
+  testator.digital_fiduciary.name.text = " ".join(parts)
+---
+# ── Bridge: reconstruct personal rep name.text from individual fields ──
+code: |
+  parts = [testator.personal_rep.name.first]
+  if testator.personal_rep.name.middle:
+      parts.append(testator.personal_rep.name.middle)
+  parts.append(testator.personal_rep.name.last)
+  testator.personal_rep.name.text = " ".join(parts)
+---
+# ── Bridge: reconstruct backup personal rep name.text from individual fields ──
+code: |
+  parts = [testator.backup_personal_rep.name.first]
+  if testator.backup_personal_rep.name.middle:
+      parts.append(testator.backup_personal_rep.name.middle)
+  parts.append(testator.backup_personal_rep.name.last)
+  testator.backup_personal_rep.name.text = " ".join(parts)
+---
+# ── Bridge: reconstruct guardian name.text from individual fields ──
+code: |
+  parts = [testator.guardian.name.first]
+  if testator.guardian.name.middle:
+      parts.append(testator.guardian.name.middle)
+  parts.append(testator.guardian.name.last)
+  testator.guardian.name.text = " ".join(parts)
+---
+# ── Bridge: reconstruct successor guardian name.text from individual fields ──
+code: |
+  parts = [testator.successor_guardian.name.first]
+  if testator.successor_guardian.name.middle:
+      parts.append(testator.successor_guardian.name.middle)
+  parts.append(testator.successor_guardian.name.last)
+  testator.successor_guardian.name.text = " ".join(parts)
+---
+# ── Initialize children list ──
+code: |
+  testator.children.there_are_any = testator.has_children
+---
+# ── Initialize grandchildren list ──
+code: |
+  testator.grandchildren.there_are_any = testator.has_grandchildren
+---
+# ── Initialize great-grandchildren list ──
+code: |
+  testator.great_grandchildren.there_are_any = testator.has_great_grandchildren
+---
+# ── Initialize real estate list ──
+code: |
+  testator.real_estate.there_are_any = testator.owns_real_estate
+---
+# ── Initialize parents list ──
+code: |
+  testator.parents.there_are_any = testator.has_living_parents
+---
+# ── Enforce max 15 parents (including step-parents) ──
+code: |
+  if len(testator.parents) >= 15:
+      testator.parents.there_is_another = False
+---
+# ── Initialize siblings list ──
+code: |
+  testator.siblings.there_are_any = testator.has_siblings
+---
+# ── Enforce max 15 siblings ──
+code: |
+  if len(testator.siblings) >= 15:
+      testator.siblings.there_is_another = False
+---
+# ── Initialize aunts/uncles list ──
+code: |
+  testator.aunts_uncles.there_are_any = testator.has_aunts_uncles
+---
+# ── Enforce max 15 aunts/uncles ──
+code: |
+  if len(testator.aunts_uncles) >= 15:
+      testator.aunts_uncles.there_is_another = False
+---
+# ── Initialize charities list when user wants to leave to charity ──
+code: |
+  testator.charities.there_are_any = testator.has_charity
+---
+# ── Enforce max 15 charities ──
+code: |
+  if len(testator.charities) >= 15:
+      testator.charities.there_is_another = False
+---
+# ── Initialize specific gifts list when user wants to leave gifts ──
+code: |
+  testator.specific_gifts.there_are_any = testator.has_specific_gifts
+---
+# ── Enforce max 15 specific gifts ──
+code: |
+  if len(testator.specific_gifts) >= 15:
+      testator.specific_gifts.there_is_another = False
+---
+# ── Initialize recipients list on each real estate property ──
+generic object: DAObject
+objects:
+  - x.recipients: DAList.using(object_type=DAObject, complete_attribute='recipient_name', minimum_number=1)
+---
+# ── Each property always has at least one recipient ──
+code: |
+  testator.real_estate[i].recipients.there_are_any = True
+---
+# ── Enforce max 15 recipients per property ──
+code: |
+  if len(testator.real_estate[i].recipients) >= 15:
+      testator.real_estate[i].recipients.there_is_another = False
+---
+code: |
+  testator.excluded_people.there_are_any = testator.has_exclusions
+---
+code: |
+  if len(testator.excluded_people) >= 15:
+      testator.excluded_people.there_is_another = False
+---
+event: stop_screen
+prevent going back: True
+question: |
+  You have chosen to stop.
+subquestion: |
+  No problem — take all the time you need. We understand this is an important decision and you may not be ready right now.
+
+  When you click "Exit" below, we'll point you to a website where you can find free legal help near you.
+buttons:
+  - Exit: exit
+    url: https://www.lsc.gov/grants/our-grantees
+  - Start over: restart
+---
+event: stop_screen_facts
+prevent going back: False
+question: |
+  You have indicated that you do not understand the important facts.
+subquestion: |
+  No problem — take all the time you need. We understand this is an important decision and you may not be ready right now.
+
+  We recommend that you consult with an attorney before proceeding. When you click "Exit" below, we'll point you to a website where you can find free legal help near you.
+buttons:
+  - Exit: exit
+    url: https://www.lsc.gov/grants/our-grantees
+  - Start over: restart
+---
+metadata:
+  title: "Florida Last Will and Testament"
+  short title: "Florida Will"
+---
+# ── Compute the completion exit URL from launch-time URL parameters ──
+code: |
+  org_exit_urls = {
+    'CLS': {
+      'intake': 'https://www.legalaccessforall.org/gethelp/',
+      'home': 'https://www.legalaccessforall.org/',
+    },
+    'LASOCBA': {
+      'intake': 'https://www.legalaidocba.org/apply-for-legal-assistance/',
+      'home': 'https://www.legalaidocba.org',
+    },
+  }
+  default_exit_url = 'https://floridajustice4alltoolkit.com/'
+
+  referring_org = str(url_args.get('referringOrg', '')).strip().upper()
+  benefits_list = [b for b in str(url_args.get('benefitsReceived', '')).split(',') if b.strip()]
+  has_benefits = len(benefits_list) > 0
+
+  if referring_org in org_exit_urls:
+    completion_exit_url = org_exit_urls[referring_org]['intake'] if has_benefits else org_exit_urls[referring_org]['home']
+  else:
+    completion_exit_url = default_exit_url
+
+  if referring_org in org_exit_urls and has_benefits:
+    completion_exit_message = "When you're ready, select **Exit** below to apply for free legal help."
+  else:
+    completion_exit_message = "When you're ready, select **Exit** below to find more free legal resources."
+---
+features:
+  navigation: True
+  progress bar: True
+  allow login: True
+---
+sections:
+  - Introduction
+  - Family
+  - Your Property and Gifts
+  - People Who Will Help
+  - The Rest of Your Property
+  - Other Wishes
+  - Review
+---
+objects:
+  - testator: Individual
+  - testator.children: DAList.using(object_type=Individual, minimum_number=1)
+  - testator.grandchildren: DAList.using(object_type=Individual, minimum_number=1)
+  - testator.great_grandchildren: DAList.using(object_type=Individual, minimum_number=1)
+  - testator.parents: DAList.using(object_type=DAObject, complete_attribute='full_name', minimum_number=1)
+  - testator.siblings: DAList.using(object_type=DAObject, complete_attribute='full_name', minimum_number=1)
+  - testator.aunts_uncles: DAList.using(object_type=DAObject, complete_attribute='full_name', minimum_number=1)
+  - testator.specific_gifts: DAList.using(object_type=DAObject, complete_attribute='description', minimum_number=1)
+  - testator.real_estate: DAList.using(object_type=DAObject, complete_attribute='address', minimum_number=1)
+  - testator.real_estate_recipients: DAList.using(object_type=Individual, auto_gather=False)
+  - testator.personal_rep: Individual
+  - testator.backup_personal_rep: Individual
+  - testator.guardian: Individual
+  - testator.successor_guardian: Individual
+  - testator.digital_fiduciary: Individual
+  - testator.residuary_beneficiary: Individual
+  - testator.funeral: DAObject
+  - testator.funeral.arranger: Individual
+  - testator.charity: DAObject
+  - testator.charities: DAList.using(object_type=DAObject, complete_attribute='charity_name', minimum_number=1)
+  - testator.excluded_people: DAList.using(object_type=DAObject, complete_attribute='full_name')
+---
+code: |
+  def zipcode_is_valid(zipcode):
+    import re
+    if re.match(r'^\d{5}(-\d{4})?$', str(zipcode)):
+      return True
+    else:
+      validation_error("Please enter a valid 5-digit ZIP code (e.g., 33101)")
+---
+# ══════════════════════════════════════════════
+#  SECTION 1: INTRODUCTION
+# ══════════════════════════════════════════════
+
+question: |
+  Do you currently live in Florida?
+subquestion: |
+  **Note:** This form is for Florida residents. You should use it if Florida is your main home, and you have a Florida ID or driver's license.
+field: florida_resident
+buttons:
+  - No: False
+  - Yes: True
+---
+event: not_florida_resident_screen
+prevent going back: True
+question: |
+  We're sorry, this tool is only for Florida residents.
+subquestion: |
+  This tool creates a legal document specific to the state of Florida. If you do not live in Florida, this form may not be valid for your situation.
+
+  When you click "Exit" below, we'll point you to a website where you can find free legal help near you.
+buttons:
+  - Exit: exit
+    url: https://www.lsc.gov/grants/our-grantees
+  - Start over: restart
+---
+id: welcome
+section: Introduction
+question: |
+  The Will
+subquestion: |
+  This tool helps you make your Last Will and Testament. A Will is a legal document that says who should receive your money, your home, and your belongings after you pass away. You can also use your Will to name someone you trust to carry out your wishes, and to choose a guardian for your children if they are under 18.
+
+  **It takes about 10-15 minutes to complete.**
+
+  This tool helps you create a will, but for your specific situation you may want to talk with an attorney.
+
+  Your privacy is protected: this tool does **not** collect or store any personal information. Everything you enter stays in your browser.
+
+  % if user_logged_in():
+  You are signed in. Your answers will be **saved automatically** and you can return to finish at any time.
+  % else:
+  <div class="alert alert-info" role="alert">
+  <strong>Want to save your progress?</strong> <a href="${ url_of('register') }">Create a free account</a> or <a href="${ url_of('login') }">sign in</a> so you can come back and finish later.
+  </div>
+  % endif
+field: welcome_done
+buttons:
+  - "Get started": True
+---
+section: Introduction
+question: |
+  Are you sure you don't want to create an account?
+subquestion: |
+  Are you sure you don't want to create a free account? An account will automatically save your progress so you can come back to this form at any time.
+field: welcome_reminder
+buttons:
+  - "Continue without an account": True
+under: |
+  <a href="${ url_of('register') }">Create a free account</a> | <a href="${ url_of('login') }">Sign in to an existing account</a>
+---
+section: Introduction
+question: |
+  Before you begin, let's make sure this tool is right for you.
+
+subquestion: |
+  To make a valid will in Florida, you must be **at least 18 years old** and able to understand what you are doing.
+
+  Do you want to continue?
+field: user_understands
+buttons:
+  - "No": False
+  - "Yes": True
+---
+section: Introduction
+question: |
+  Let's start with some basic information.
+
+  What is your full name?
+subquestion: |
+  This will appear exactly as you want it to on your will.
+
+  For example: John Michael Smith
+fields:
+  - no label: testator.name.text
+---
+section: Introduction
+question: |
+  Is your name different than what appears on your driver's license or other government ID?
+subquestion: |
+  Many people sign with a nickname or a name that changed after marriage. We just want your will to match your ID so there's no confusion later.
+field: testator.name_is_different
+buttons:
+  - "No": False
+  - "Yes": True
+---
+section: Introduction
+question: |
+  What name appears on your driver's license or other government ID?
+subquestion: |
+  This will be noted in your will so there is no confusion about your identity.
+fields:
+  - no label: testator.name_on_id
+---
+section: Introduction
+question: |
+  What is your home address?
+subquestion: |
+  Please provide your full address below.
+fields:
+  - Street address: testator.address.address
+    hint: "e.g., 123 Main Street, Apt 4"
+  - City: testator.address.city
+  - County: testator.address.county
+    choices:
+      - Alachua
+      - Baker
+      - Bay
+      - Bradford
+      - Brevard
+      - Broward
+      - Calhoun
+      - Charlotte
+      - Citrus
+      - Clay
+      - Collier
+      - Columbia
+      - DeSoto
+      - Dixie
+      - Duval
+      - Escambia
+      - Flagler
+      - Franklin
+      - Gadsden
+      - Gilchrist
+      - Glades
+      - Gulf
+      - Hamilton
+      - Hardee
+      - Hendry
+      - Hernando
+      - Highlands
+      - Hillsborough
+      - Holmes
+      - Indian River
+      - Jackson
+      - Jefferson
+      - Lafayette
+      - Lake
+      - Lee
+      - Leon
+      - Levy
+      - Liberty
+      - Madison
+      - Manatee
+      - Marion
+      - Martin
+      - Miami-Dade
+      - Monroe
+      - Nassau
+      - Okaloosa
+      - Okeechobee
+      - Orange
+      - Osceola
+      - Palm Beach
+      - Pasco
+      - Pinellas
+      - Polk
+      - Putnam
+      - Santa Rosa
+      - Sarasota
+      - Seminole
+      - St. Johns
+      - St. Lucie
+      - Sumter
+      - Suwannee
+      - Taylor
+      - Union
+      - Volusia
+      - Wakulla
+      - Walton
+      - Washington
+  - Zip code: testator.address.zip
+    validate: |
+      lambda y: zipcode_is_valid(y)
+---
+# ══════════════════════════════════════════════
+#  SECTION 2: FAMILY
+# ══════════════════════════════════════════════
+section: Family
+question: |
+  Are you currently married?
+subquestion: |
+  This helps us know who your immediate family is. It does not decide who inherits — you'll choose that later.
+field: testator.married
+buttons:
+  - "No": False
+  - "Yes": True
+---
+section: Family
+question: |
+  What is your spouse's full name?
+subquestion: |
+  Please provide first, middle, and last name. Select a suffix if applicable.
+fields:
+  - First name: testator.spouse_first
+  - Middle name: testator.spouse_middle
+    required: False
+  - Last name: testator.spouse_last
+  - Suffix: testator.spouse_suffix
+    required: False
+    choices:
+      - ""
+      - Jr.
+      - Sr.
+      - II
+      - III
+      - IV
+      - Esq.
+---
+section: Family
+question: |
+  Do you have any children?
+subquestion: |
+  This includes adult children and minor children. If any are under 18, we'll later help you name a guardian for them.
+field: testator.has_children
+buttons:
+  - "No": False
+  - "Yes": True
+---
+section: Family
+question: |
+  Please list your children.
+subquestion: |
+  Add each child using the **"+ Add another"** button below.
+fields:
+  - First name: testator.children[i].name.first
+  - Middle name: testator.children[i].name.middle
+    required: False
+  - Last name: testator.children[i].name.last
+  - Suffix: testator.children[i].suffix
+    required: False
+    choices:
+      - ""
+      - Jr.
+      - Sr.
+      - II
+      - III
+      - IV
+      - Esq.
+list collect: True
+---
+section: Family
+question: |
+  How old is each of your children?
+subquestion: |
+  Please enter the current age for each child.
+fields:
+  - code: |
+      [{
+        "label": testator.children[j].name.full(),
+        "field": "testator.children[" + str(j) + "].age",
+        "datatype": "integer",
+        "min": 0,
+        "max": 120
+      } for j in range(len(testator.children))]
+continue button field: testator.children_ages_collected
+---
+section: Family
+question: |
+  Do you have any grandchildren?
+subquestion: |
+  Listing them helps create a complete picture of your family. It does not mean they will automatically inherit.
+field: testator.has_grandchildren
+buttons:
+  - "No": False
+  - "Yes": True
+---
+section: Family
+question: |
+  Please list your grandchildren.
+subquestion: |
+  Add each grandchild using the **"+ Add another"** button below.
+fields:
+  - First name: testator.grandchildren[i].name.first
+  - Middle name: testator.grandchildren[i].name.middle
+    required: False
+  - Last name: testator.grandchildren[i].name.last
+list collect: True
+---
+section: Family
+question: |
+  Do you have any great-grandchildren?
+subquestion: |
+  Listing them helps create a complete picture of your family. It does not mean they will automatically inherit.
+field: testator.has_great_grandchildren
+buttons:
+  - "No": False
+  - "Yes": True
+---
+section: Family
+question: |
+  Please list your great-grandchildren.
+subquestion: |
+  Add each great-grandchild using the **"+ Add another"** button below.
+fields:
+  - First name: testator.great_grandchildren[i].name.first
+  - Middle name: testator.great_grandchildren[i].name.middle
+    required: False
+  - Last name: testator.great_grandchildren[i].name.last
+list collect: True
+---
+section: Family
+question: |
+  Do you have any living parents?
+subquestion: |
+  This includes step-parents if applicable.
+field: testator.has_living_parents
+buttons:
+  - "No": False
+  - "Yes": True
+---
+section: Family
+question: |
+  Please list your living parents.
+subquestion: |
+  You can add more using the **"+ Add another"** button below. Include step-parents if applicable.
+fields:
+  - Full name: testator.parents[i].full_name
+list collect: True
+---
+section: Family
+question: |
+  Do you have any living siblings?
+subquestion: |
+  This includes half-siblings and step-siblings if applicable.
+field: testator.has_siblings
+buttons:
+  - "No": False
+  - "Yes": True
+---
+section: Family
+question: |
+  Please list your living siblings.
+subquestion: |
+  You can add more using the **"+ Add another"** button below. Include half-siblings and step-siblings if applicable.
+fields:
+  - Full name: testator.siblings[i].full_name
+list collect: True
+---
+section: Family
+question: |
+  Do you have any living aunts or uncles?
+subquestion: |
+  This just helps complete the picture of your family. It does not mean they will inherit anything.
+field: testator.has_aunts_uncles
+buttons:
+  - "No": False
+  - "Yes": True
+---
+section: Family
+question: |
+  Please list your living aunts and uncles.
+subquestion: |
+  You can add more using the **"+ Add another"** button below.
+fields:
+  - Full name: testator.aunts_uncles[i].full_name
+list collect: True
+---
+# ══════════════════════════════════════════════
+#  SECTION 3: ASSETS AND GIFTS
+# ══════════════════════════════════════════════
+section: Your Property and Gifts
+question: |
+  Do you want to leave any specific gifts of personal property?
+subquestion: |
+  A specific gift is a particular item you want to go to a particular person — like a ring to your daughter or a car to a friend. Choose **No** if you'd rather not single anything out.
+field: testator.has_specific_gifts
+buttons:
+  - "No": False
+  - "Yes": True
+---
+section: Your Property and Gifts
+question: |
+  Enter your specific gifts of personal property
+subquestion: |
+  Describe each item and who should receive it. You can add up to 15 gifts using the **"+ Add another"** button below.
+
+  For example: "my 2018 Ford F-150 truck" to "my son, John Smith"
+
+  **Please Note:** You also have the option to handwrite your gifts at the bottom of the final documents if you choose to do so.
+fields:
+  - Item description: testator.specific_gifts[i].description
+    help: |
+      For example: my jewelry box, my collection of books, my piano, etc.
+  - Recipient's full name: testator.specific_gifts[i].recipient_name
+    help: |
+      For example: my son John Smith, my friend Mary Johnson, etc.
+list collect: True
+---
+section: Your Property and Gifts
+question: |
+  Review your specific gifts
+subquestion: |
+  Please review the gifts you have entered below.
+
+  Recipient | Item
+  ---|---
+  % for gift in testator.specific_gifts:
+  ${ gift.recipient_name } | ${ gift.description }
+  % endfor
+
+  Does everything look correct? If you need to make changes, press **Go back**.
+continue button field: review_specific_gifts
+continue button label: Yes, continue
+back button: True
+back button label: Go back
+---
+section: Your Property and Gifts
+question: |
+  Do you own any real estate (land or buildings)?
+subquestion: |
+  This means a house, condo, land, or any other property you own. Choose **Yes** even if you still owe money on it.
+field: testator.owns_real_estate
+buttons:
+  - "No": False
+  - "Yes": True
+---
+section: Your Property and Gifts
+question: |
+  Please list your real estate.
+subquestion: |
+  Add each piece of property using the **"+ Add another"** button below.
+  Include the street address, city, state, and zip code.
+
+  For example: 456 Oak Lane, Tampa, FL 33601
+fields:
+  - Address: testator.real_estate[i].address
+list collect: True
+---
+section: Your Property and Gifts
+question: |
+  Who would you like to receive your ${ ordinal(i) } property?
+subquestion: |
+  **Property:** ${ testator.real_estate[i].address }
+
+  You can add up to 15 recipients using the **"+ Add another"** button below.
+
+  For example: John Smith
+fields:
+  - Full name: testator.real_estate[i].recipients[j].recipient_name
+list collect: True
+---
+section: Your Property and Gifts
+question: |
+  Do you have any digital assets or online accounts you want to include in your will?
+subquestion: |
+  This can include email, social media, online banking, photos stored in the cloud, or cryptocurrency. You can name someone to manage these for you.
+field: testator.has_digital_assets
+buttons:
+  - "No": False
+  - "Yes": True
+---
+section: Your Property and Gifts
+question: |
+  Who would you like to manage your digital assets?
+subquestion: |
+  This person can access your email, social media, online bank accounts, and other digital property.
+fields:
+  - First name: testator.digital_fiduciary.name.first
+  - Middle name: testator.digital_fiduciary.name.middle
+    required: False
+  - Last name: testator.digital_fiduciary.name.last
+---
+# ══════════════════════════════════════════════
+#  SECTION 4: FIDUCIARIES
+# ══════════════════════════════════════════════
+section: People Who Will Help
+question: |
+  Who would you like to serve as your Personal Representative (Executor)?
+subquestion: |
+  Your Personal Representative (sometimes called an "executor") is the person who carries out the wishes in your Will after you pass away. They gather your property, pay any debts, and make sure each person receives what you left them. Choose someone you trust who is organized and responsible.
+fields:
+  - First name: testator.personal_rep.name.first
+  - Middle name: testator.personal_rep.name.middle
+    required: False
+  - Last name: testator.personal_rep.name.last
+  - Relationship to you: testator.personal_rep.relationship
+    choices:
+      - Spouse
+      - Child
+      - Sibling
+      - Friend
+      - Attorney
+      - Bank or Trust Company
+      - Other
+  - Please specify the relationship: testator.personal_rep.relationship_other
+    show if:
+      variable: testator.personal_rep.relationship
+      is: Other
+---
+section: People Who Will Help
+question: |
+  Would you like to name a backup Personal Representative?
+subquestion: |
+  It's a good idea to name a backup in case your first choice isn't available when the time comes.
+field: testator.has_backup_rep
+buttons:
+  - "No": False
+  - "Yes": True
+---
+section: People Who Will Help
+question: |
+  Who would you like to name as backup Personal Representative?
+subquestion: |
+  This person steps in only if your first choice is unable or unwilling to serve. Choose someone else you trust.
+fields:
+  - First name: testator.backup_personal_rep.name.first
+  - Middle name: testator.backup_personal_rep.name.middle
+    required: False
+  - Last name: testator.backup_personal_rep.name.last
+  - Relationship to you: testator.backup_personal_rep.relationship
+    choices:
+      - Spouse
+      - Child
+      - Sibling
+      - Friend
+      - Attorney
+      - Bank or Trust Company
+      - Other
+  - Please specify the relationship: testator.backup_personal_rep.relationship_other
+    show if:
+      variable: testator.backup_personal_rep.relationship
+      is: Other
+---
+section: People Who Will Help
+question: |
+  Do you want to name a guardian for your minor ${ "child" if len([c for c in testator.children if c.age < 18]) == 1 else "children" } if both parents are unable to serve?
+subquestion: |
+  Your minor ${ "child is" if len([c for c in testator.children if c.age < 18]) == 1 else "children are" }: ${ testator.minor_children_names }
+field: testator.has_guardian
+buttons:
+  - "No": False
+  - "Yes": True
+---
+section: People Who Will Help
+question: |
+  Who would you like to name as guardian for ${ testator.minor_children_names }?
+subquestion: |
+  This person will care for your ${ "child" if len([c for c in testator.children if c.age < 18]) == 1 else "children" } if you and your spouse are both unable to do so.
+fields:
+  - First name: testator.guardian.name.first
+  - Middle name: testator.guardian.name.middle
+    required: False
+  - Last name: testator.guardian.name.last
+  - Relationship to you: testator.guardian.relationship
+    choices:
+      - Parent
+      - Sibling
+      - Aunt
+      - Uncle
+      - Niece
+      - Nephew
+      - Family Friend
+      - Other
+  - Please specify the relationship: testator.guardian.relationship_other
+    show if:
+      variable: testator.guardian.relationship
+      is: Other
+---
+section: People Who Will Help
+question: |
+  Would you like to name a successor guardian for ${ testator.minor_children_names } in case your first choice cannot serve?
+subquestion: |
+  It's a good idea to name a backup in case your first choice isn't available when the time comes.
+field: testator.has_successor_guardian
+buttons:
+  - "No": False
+  - "Yes": True
+---
+section: People Who Will Help
+question: |
+  Who would you like to name as successor guardian for ${ testator.minor_children_names }?
+subquestion: |
+  This person will serve if your first choice, ${ testator.guardian.name.text }, is unable to.
+fields:
+  - First name: testator.successor_guardian.name.first
+  - Middle name: testator.successor_guardian.name.middle
+    required: False
+  - Last name: testator.successor_guardian.name.last
+  - Relationship to you: testator.successor_guardian.relationship
+    choices:
+      - Parent
+      - Sibling
+      - Aunt
+      - Uncle
+      - Niece
+      - Nephew
+      - Family Friend
+      - Other
+  - Please specify the relationship: testator.successor_guardian.relationship_other
+    show if:
+      variable: testator.successor_guardian.relationship
+      is: Other
+---
+# ══════════════════════════════════════════════
+#  SECTION 5: RESIDUARY ESTATE
+# ══════════════════════════════════════════════
+section: The Rest of Your Property
+question: |
+  Would you like to leave a gift to charity?
+subquestion: |
+  You can leave a part of your estate to a church, nonprofit, or cause you care about. Choose **No** if you'd rather not.
+field: testator.has_charity
+buttons:
+  - "No": False
+  - "Yes": True
+---
+section: The Rest of Your Property
+question: |
+  What charities would you like to leave a gift to?
+subquestion: |
+  You can list more than one charity. Add up to 15 using the **"+ Add another"** button below.
+fields:
+  - Charity name: testator.charities[i].charity_name
+  - Percentage or dollar amount: testator.charities[i].amount
+    hint: "e.g., 25% or $10,000"
+    help: |
+      Enter a percentage of your estate (e.g., 25%) or a specific dollar amount (e.g., $10,000).
+list collect: True
+---
+section: The Rest of Your Property
+question: |
+  Do you want to leave the rest of your property (your residuary estate) to someone?
+subquestion: |
+  This includes everything not specifically mentioned elsewhere in your will.
+fields:
+  - no label: testator.residuary_to
+    datatype: radio
+    choices:
+      - Yes, to my spouse
+      - Yes, to my children
+      - Yes, to someone else
+      - "No, sell everything and divide the proceeds among my children"
+      - "No, I'm not sure"
+  - How would you like to divide among your children?: testator.residuary_children_division
+    choices:
+      - Equal shares to all children
+      - "Equal shares, but if a child passes away before I do, their share goes to their children": "Equal shares, but if a child predeceases me, their share goes to their children"
+      - Something else
+    show if:
+      variable: testator.residuary_to
+      is: "Yes, to my children"
+  - Who would you like to receive the rest of your estate?: testator.residuary_beneficiary.name.text
+    show if:
+      variable: testator.residuary_to
+      is: "Yes, to someone else"
+---
+# ══════════════════════════════════════════════
+#  SECTION 6: FINAL DETAILS
+# ══════════════════════════════════════════════
+section: Other Wishes
+question: |
+  Would you like to name someone to handle your funeral arrangements?
+subquestion: |
+  This is the person who will make decisions about your burial or cremation. Naming someone now can ease the burden on your loved ones later.
+field: testator.has_funeral_arrangements
+buttons:
+  - "No": False
+  - "Yes": True
+---
+section: Other Wishes
+question: |
+  Who would you like to handle your funeral arrangements?
+subquestion: |
+  This person will be responsible for making decisions about your burial or cremation.
+fields:
+  - First name: testator.funeral.arranger_first
+  - Middle name: testator.funeral.arranger_middle
+    required: False
+  - Last name: testator.funeral.arranger_last
+  - Suffix: testator.funeral.arranger_suffix
+    required: False
+    choices:
+      - ""
+      - Jr.
+      - Sr.
+      - II
+      - III
+      - IV
+      - Esq.
+---
+section: Other Wishes
+question: |
+  What are your wishes for what happens to your body after you pass away?
+subquestion: |
+  Please indicate: Burial, Cremation, or Other
+fields:
+  - no label: testator.funeral.wishes
+---
+section: Other Wishes
+question: |
+  Do you want to make an organ or body donation?
+subquestion: |
+  Donating organs, tissue, or your body can help others or support medical research. This is completely your choice, and you can change your mind at any time.
+field: testator.has_anatomical_gift
+buttons:
+  - "No": False
+  - "Yes": True
+---
+section: Other Wishes
+question: |
+  What would you like to donate?
+subquestion: |
+  Choose the option that best matches your wishes. You can be more specific on the next screen if you'd like.
+fields:
+  - no label: testator.anatomical_gift
+    choices:
+      - All organs and tissues for transplantation
+      - My entire body for medical research
+      - My body for a specific Alzheimer's or medical study
+      - One or more specific organs or tissues
+---
+section: Other Wishes
+question: |
+  Which specific organs or tissues would you like to donate?
+subquestion: |
+  For example: heart, kidneys, corneas, or skin. List whatever you wish to give.
+fields:
+  - no label: testator.anatomical_gift_specific
+---
+section: Other Wishes
+question: |
+  Which entity would you like to receive your body?
+subquestion: |
+  Enter the name of the school, research program, or organization (for example, a university medical school or an Alzheimer's study program).
+fields:
+  - no label: testator.anatomical_gift_entity
+---
+section: Other Wishes
+question: |
+  At what age would you like beneficiaries to receive their inheritance?
+subquestion: |
+  If someone inherits while still young, this sets the age they can fully receive it. Many people choose to wait until a child is older and more settled.
+fields:
+  - no label: testator.beneficiary_age
+    choices:
+      - "18 years old"
+      - "21 years old"
+      - "25 years old"
+      - "Split: half at 18, half at 25"
+---
+section: Other Wishes
+question: |
+  Do you want to make any special provisions for minor beneficiaries?
+subquestion: |
+  These are extra instructions for children who inherit before they're grown — for example, setting money aside for school or health care until they're older. Choose **No** if you don't have specific extra instructions.
+field: testator.has_minor_provisions
+buttons:
+  - "No": False
+  - "Yes": True
+---
+section: Other Wishes
+question: |
+  What special provisions would you like to make?
+subquestion: |
+  For example: you can specify that funds be used for education, health care, or other specific purposes
+fields:
+  - no label: testator.minor_provisions
+---
+section: Other Wishes
+question: |
+  Do you have any debts you'd like to say how should be paid?
+subquestion: |
+  Most debts are handled automatically by your estate, so you can choose **No**. Choose **Yes** only if you have specific instructions about a particular debt.
+field: testator.has_debts_specific
+buttons:
+  - "No": False
+  - "Yes": True
+---
+section: Other Wishes
+question: |
+  Please describe the debts you want to specify:
+subquestion: |
+  For example: "Pay off the mortgage on my home before it passes to my daughter." Be as clear as you can.
+fields:
+  - no label: testator.debts_description
+    datatype: area
+---
+section: Other Wishes
+question: |
+  Do you want your Personal Representative to be required to post a bond?
+subquestion: |
+  **Note:** Think of a bond as an insurance policy. It doesn't protect the personal representative; it protects the estate and its heirs. It is security from the representative's potential mistakes or dishonesty.
+field: testator.require_bond
+buttons:
+  - "No": False
+  - "Yes": True
+---
+section: Other Wishes
+question: |
+  Is there anyone you specifically want to exclude from your will?
+subquestion: |
+  Sometimes people list relatives they don't want to receive anything, so there's no confusion later. Listing names here tells the court exactly who you want to keep out, and shows you meant to leave them out on purpose.
+field: testator.has_exclusions
+buttons:
+  - "No": False
+  - "Yes": True
+---
+section: Other Wishes
+question: |
+  Who would you like to exclude from your will?
+subquestion: |
+  Add each person's full name and their relationship to you. You can add more using **"+ Add another"**.
+fields:
+  - Full name: testator.excluded_people[i].full_name
+  - Relationship to you: testator.excluded_people[i].relationship
+    choices:
+      - Spouse
+      - Ex-spouse
+      - Child
+      - Grandchild
+      - Parent
+      - Sibling
+      - Aunt or Uncle
+      - Niece or Nephew
+      - Cousin
+      - Friend
+      - Other
+  - Please specify the relationship: testator.excluded_people[i].relationship_other
+    show if:
+      variable: testator.excluded_people[i].relationship
+      is: Other
+list collect: True
+---
+section: Other Wishes
+question: |
+  Do you have any other instructions or wishes you'd like to include in your will?
+subquestion: |
+  This is your chance to add anything we haven't already asked about. Choose **No** if you have nothing more to add.
+field: testator.has_other_instructions
+buttons:
+  - "No": False
+  - "Yes": True
+---
+section: Other Wishes
+question: |
+  Please describe any additional instructions:
+subquestion: |
+  You can include any other wishes, such as particular requests about your funeral, special provisions for pets, or other matters.
+fields:
+  - no label: testator.other_instructions
+    datatype: area
+---
+section: Other Wishes
+question: |
+  Before we finish, I want to confirm some important facts.
+
+subquestion: |
+  1. This Will takes effect only after you pass away
+  2. You can change or cancel this Will at any time while you are alive
+  3. The Will must be signed in front of two witnesses and a notary to be valid in Florida
+  4. You should consult with an attorney before finalizing your Will
+
+  Do you confirm you understand these facts?
+field: testator.understands_facts
+buttons:
+  - "No": False
+  - "Yes": True
+---
+# ══════════════════════════════════════════════
+#  SECTION 7: REVIEW AND GENERATE
+# ══════════════════════════════════════════════
+id: review_screen
+prevent going back: True
+section: Review
+question: |
+  Review your information
+subquestion: |
+  Please review your answers below. Use an **Edit** button to change anything, or press **Looks good, generate my will** when everything is correct.
+review:
+  - note: |
+      ## Your Information
+
+      **Your Name:** ${ testator.name.text }
+      % if testator.name_is_different:
+      **Name on ID:** ${ testator.name_on_id }
+      % endif
+
+      **Address:** ${ testator.address.address }, ${ testator.address.city }, ${ testator.address.county } County, FL ${ testator.address.zip }
+  - note: |
+      ${ action_button_html(url_action('edit_personal_info'), label='Edit your information', color='secondary', size='sm') }
+  - note: |
+      ## Family
+      % if testator.married:
+
+      **Spouse:** ${ testator.spouse_name }${ " " + testator.spouse_suffix if testator.spouse_suffix else "" }
+      % endif
+      % if testator.has_children:
+
+      **Children:**
+      % for child in testator.children:
+      - ${ child } (age ${ child.age })
+      % endfor
+      % endif
+      % if testator.has_grandchildren:
+
+      **Grandchildren:**
+      % for grandchild in testator.grandchildren:
+      - ${ grandchild }
+      % endfor
+      % endif
+      % if testator.has_great_grandchildren:
+
+      **Great-Grandchildren:**
+      % for ggc in testator.great_grandchildren:
+      - ${ ggc }
+      % endfor
+      % endif
+      % if testator.has_living_parents:
+
+      **Parents:**
+      % for parent in testator.parents:
+      - ${ parent.full_name }
+      % endfor
+      % endif
+      % if testator.has_siblings:
+
+      **Siblings:**
+      % for sibling in testator.siblings:
+      - ${ sibling.full_name }
+      % endfor
+      % endif
+      % if testator.has_aunts_uncles:
+
+      **Aunts/Uncles:**
+      % for au in testator.aunts_uncles:
+      - ${ au.full_name }
+      % endfor
+      % endif
+  - note: |
+      ${ action_button_html(url_action('edit_family'), label='Edit family', color='secondary', size='sm') }
+  - note: |
+      ## People Who Will Help
+
+      **Personal Representative:** ${ testator.personal_rep.name.text } (${ testator.personal_rep.relationship })
+      % if testator.has_backup_rep:
+      **Backup Personal Representative:** ${ testator.backup_personal_rep.name.text } (${ testator.backup_personal_rep.relationship })
+      % endif
+      % if testator.has_children and testator.has_minor_children:
+      % if testator.has_guardian:
+      **Guardian:** ${ testator.guardian.name.text } (${ testator.guardian.relationship })
+      % endif
+      % if testator.has_successor_guardian:
+      **Successor Guardian:** ${ testator.successor_guardian.name.text } (${ testator.successor_guardian.relationship })
+      % endif
+      % endif
+  - note: |
+      ${ action_button_html(url_action('edit_representatives'), label='Edit people who will help', color='secondary', size='sm') }
+  - note: |
+      ## Your Property and Gifts
+      % if testator.has_specific_gifts:
+
+      **Specific Gifts:**
+      % for gift in testator.specific_gifts:
+      - ${ gift.description } → ${ gift.recipient_name }
+      % endfor
+      % endif
+      % if testator.owns_real_estate:
+
+      **Real Estate:**
+      % for idx in range(len(testator.real_estate)):
+      - ${ testator.real_estate[idx].address } → ${ testator.real_estate_recipients[idx].name.text }
+      % endfor
+      % endif
+      % if testator.has_digital_assets:
+
+      **Person managing your digital assets:** ${ testator.digital_fiduciary.name.text }
+      % endif
+  - note: |
+      ${ action_button_html(url_action('edit_property'), label='Edit your property and gifts', color='secondary', size='sm') }
+  - note: |
+      ## The Rest of Your Property
+      % if testator.has_charity:
+
+      **Charitable Gifts:**
+      % for charity in testator.charities:
+      - ${ charity.charity_name } — ${ charity.amount }
+      % endfor
+      % endif
+
+      **The rest of your property:** ${ testator.residuary_to }
+  - note: |
+      ${ action_button_html(url_action('edit_residuary'), label='Edit the rest of your property', color='secondary', size='sm') }
+continue button field: review_screen
+continue button label: "Looks good, generate my will"
+---
+event: edit_personal_info
+code: |
+  if testator.name_is_different:
+      invalidate('testator.name_on_id')
+  invalidate('testator.name.text')
+  invalidate('testator.name_is_different')
+  invalidate('testator.address.address')
+---
+event: edit_family
+code: |
+  undefine('testator.family_paragraph')
+  undefine('testator.has_minor_children')
+  undefine('testator.minor_children_names')
+  if testator.married:
+      undefine('testator.spouse_name')
+      invalidate('testator.spouse_first')
+  invalidate('testator.married')
+  if testator.has_children:
+      undefine('testator.children.gathered')
+      testator.children.there_is_another = True
+      invalidate('testator.children_ages_collected')
+  invalidate('testator.has_children')
+  if testator.has_grandchildren:
+      undefine('testator.grandchildren.gathered')
+      testator.grandchildren.there_is_another = True
+  invalidate('testator.has_grandchildren')
+  if testator.has_great_grandchildren:
+      undefine('testator.great_grandchildren.gathered')
+      testator.great_grandchildren.there_is_another = True
+  invalidate('testator.has_great_grandchildren')
+  if testator.has_living_parents:
+      undefine('testator.parents.gathered')
+      testator.parents.there_is_another = True
+  invalidate('testator.has_living_parents')
+  if testator.has_siblings:
+      undefine('testator.siblings.gathered')
+      testator.siblings.there_is_another = True
+  invalidate('testator.has_siblings')
+  if testator.has_aunts_uncles:
+      undefine('testator.aunts_uncles.gathered')
+      testator.aunts_uncles.there_is_another = True
+  invalidate('testator.has_aunts_uncles')
+---
+event: edit_representatives
+code: |
+  undefine('testator.personal_rep.name.text')
+  invalidate('testator.personal_rep.name.first')
+  if testator.has_backup_rep:
+      undefine('testator.backup_personal_rep.name.text')
+      invalidate('testator.backup_personal_rep.name.first')
+  invalidate('testator.has_backup_rep')
+  if testator.has_children and testator.has_minor_children:
+      if testator.has_guardian:
+          undefine('testator.guardian.name.text')
+          invalidate('testator.guardian.name.first')
+      invalidate('testator.has_guardian')
+      if testator.has_successor_guardian:
+          undefine('testator.successor_guardian.name.text')
+          invalidate('testator.successor_guardian.name.first')
+      invalidate('testator.has_successor_guardian')
+---
+event: edit_property
+code: |
+  if testator.has_specific_gifts:
+      undefine('testator.specific_gifts.gathered')
+      testator.specific_gifts.there_is_another = True
+      invalidate('review_specific_gifts')
+  invalidate('testator.has_specific_gifts')
+  if testator.owns_real_estate:
+      for idx in range(len(testator.real_estate)):
+          undefine('testator.real_estate[' + str(idx) + '].recipients.gathered')
+          testator.real_estate[idx].recipients.there_is_another = True
+      undefine('testator.real_estate.gathered')
+      testator.real_estate.there_is_another = True
+  invalidate('testator.owns_real_estate')
+  if testator.has_digital_assets:
+      undefine('testator.digital_fiduciary.name.text')
+      invalidate('testator.digital_fiduciary.name.first')
+  invalidate('testator.has_digital_assets')
+---
+event: edit_residuary
+code: |
+  if testator.has_charity:
+      undefine('testator.charity.name')
+      undefine('testator.charity_percentage')
+      undefine('testator.charities.gathered')
+      testator.charities.there_is_another = True
+  invalidate('testator.has_charity')
+  invalidate('testator.residuary_to')
+---
+event: generate_screen
+section: Review
+progress: 100
+question: |
+  Your will is ready to download.
+subquestion: |
+  **Important reminders:**
+
+  - This document must be signed in front of **two witnesses** and a **notary public** to be valid in Florida.
+  - You should have an attorney review the final document.
+  - Store the original signed will in a safe place and let your Personal Representative know where it is.
+
+  Thank you for using the Florida Last Will and Testament tool.
+
+  ${ completion_exit_message }
+attachment:
+  name: The Will
+  filename: the_will
+  docx template file: the_will_10.docx
+  valid formats:
+    - pdf
+    - docx
+buttons:
+  - Exit: exit
+    url: ${ completion_exit_url }
